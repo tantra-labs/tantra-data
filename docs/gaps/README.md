@@ -40,6 +40,7 @@ overhaul.
 | [0033](0033-as-of-ist-clock.md) | `date.today()` stamps `as_of_ist` from host-local time | `tantra_data` (lakehouse/ingest) | open — medium; root gap 0020; plan [0011](../plans/0011-design-review-2026-11.md) |
 | [0034](0034-nav-and-catalog-float-leaks.md) | Float leaks at AMFI NAV loader and Parquet normalisation | `tantra_data` (lakehouse/ingest) | open — medium; plan [0011](../plans/0011-design-review-2026-11.md) |
 | [0035](0035-nse-fno-contract-lot-and-sector-benchmark-projections.md) | Lakehouse lacks NSE F&O contract/lot master, index OHLCV (`NIFTY 50` / `INDIA VIX`), and Rust sector/ETF classification projections | `tantra_data` (derivatives / reference / bridge) | open — high; root gap 0032; plan [0012](../plans/0012-fno-lot-margin-and-sector-classification-lakehouse-projections.md) |
+| [0036](0036-fno-tick-size-and-freeze-qty-sources.md) | NSE F&O `tick_size` hardcoded to 0.05 and `freeze_qty` falls back to `lot_size` | `tantra_data` (reference projections) | open — medium; plan [0012](../plans/0012-fno-lot-margin-and-sector-classification-lakehouse-projections.md) |
 
 ## Closed gaps
 
