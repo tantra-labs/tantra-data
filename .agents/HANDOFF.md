@@ -1,6 +1,13 @@
 # `tantra-data` — Inter-Agent Handoff
 
 ## Phase / Slice Status
+* **Plan 0012 / gap 0035 closed (2026-11-28, root plan 0024 Phase 0)**: NSE F&O contract/lot
+  master (UDiFF bhavcopy + `fo_mktlots`), index EOD (`ind_close_all`: NIFTY 50/BANK, INDIA VIX,
+  sectoral) and index-constituent/ETF classifications land in Lakehouse v3 via
+  `ReferenceProjectionExporter` / `tantra-ingest-reference` (`e2a8465`, `07d148e`); Rust
+  `ClassificationsProjectionReader` + contract tests in `tantra-market` `5fb22ae`. Contract:
+  `docs/design/lakehouse-v3-snapshot-contract.md` §4. Open follow-up: gap 0036 (tick size /
+  freeze qty sources).
 * **Plan 0009 Phase-1 slice: whole-market NSE 1d bars in Lakehouse v3 (2026-11-18)**:
   `providers/bhavcopy_archive.py` parses all three NSE bhavcopy dialects (UDiFF, legacy
   `cm*bhav`, `sec_bhavdata_full`) into exact `Decimal` frames keyed by ISIN (`instrument_uid`);

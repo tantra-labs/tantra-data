@@ -40,3 +40,24 @@ tantra-catalog repair --root <lakehouse-root>
 ```
 
 `repair` walks `refs/heads/main` backward through `parent_sha`, replays snapshots oldest-to-newest keyed by `EntryKey` (latest entry per key wins), and appends one new replacement commit parenting the current `main` head. Running `repair` again is a no-op once `main` already matches the merged snapshot.
+
+## 4. Reference & Derivatives Projections (plan 0012)
+
+`tantra_data.service.reference_projections.ReferenceProjectionExporter` (CLI
+`tantra-ingest-reference`) commits these with snapshot-merge (parent = `main`). Every decimal column
+is `Decimal128(18, 4)` in the CAS object (`cas_store` canonicalisation; nullable flag dropped).
+
+| Domain / dataset | Coordinates | Columns | Rust reader (`tantra-market-store`) |
+|---|---|---|---|
+| `reference/instruments` | `NFO`/`FO` and `NSE`/`INDEX`, `date=YYYY-MM-DD` | `symbol, exchange, kind, currency, lot_size, tick_size, freeze_qty, expiry, strike, option_type, underlying, display_name, effective_from` | `CatalogInstrumentMaster` |
+| `market/bars` | `NFO`/`FO` and `NSE`/`INDEX`, `1d`, `year=YYYY` | lakehouse v3 `BARS_SCHEMA` | `Lakehouse::read_bars_range` |
+| `derivatives/open_interest` | `NFO`, `date=YYYY-MM-DD` | `symbol, exchange, as_of (YYYY-MM-DD), open_interest` | `ParquetOpenInterestStore` |
+| `reference/classifications` | `date=YYYY-MM-DD` | `as_of, exchange, symbol, series, isin, asset_class, sector, industry, market_cap_bucket, source` | `ClassificationsProjectionReader` |
+
+Symbols: equities/ETFs `{SYMBOL}-{SERIES}` (`RELIANCE-EQ`); indices `{NAME}-INDEX` (`NIFTY50-INDEX`,
+`INDIAVIX-INDEX`); F&O NSE tradingsymbols: `NIFTY26DECFUT`, monthly `NIFTY26DEC24000CE`, weekly
+`NIFTY26D0324000CE` (`{YY}{M}{DD}` where `M` is `1`–`9`, `O`, `N`, `D`). Monthly vs weekly is
+decided per trade date (a session's file always lists the month's last expiry). Rows with missing
+cells, blank open interest/volume, or no lot size fail closed. `tick_size = 0.05` and the
+`freeze_qty → lot_size` fallback are tracked in gap 0036.
+

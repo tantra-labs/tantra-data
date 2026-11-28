@@ -1,7 +1,7 @@
 # 0036 — NSE F&O `tick_size` hardcoded and `freeze_qty` falls back to `lot_size`
 
 **Status**: open
-**Filed**: 2026-11-28 — while implementing plan [0012](../plans/0012-fno-lot-margin-and-sector-classification-lakehouse-projections.md) · **Kind**: hardcoded-workaround · **Severity**: medium
+**Filed**: 2026-11-28 — while implementing plan 0012 (implemented; [plans index](../plans/README.md)) · **Kind**: hardcoded-workaround · **Severity**: medium
 
 ## What's stubbed or hardcoded
 
