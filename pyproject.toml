@@ -29,6 +29,7 @@ dev = [
 [project.scripts]
 tantra-catalog = "tantra_data.cli.catalog:main"
 tantra-coverage = "tantra_data.cli.coverage:main"
+tantra-ingest-reference = "tantra_data.cli.ingest_reference:main"
 
 [tool.setuptools.packages.find]
 include = ["tantra_data*"]
