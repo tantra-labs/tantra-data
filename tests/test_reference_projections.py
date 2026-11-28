@@ -146,3 +146,14 @@ def test_cli_requires_as_of(tmp_path: Path) -> None:
     c = tmp_path / "c.csv"
     c.write_text(CONS)
     assert main(["--root", str(tmp_path / "l"), "--constituents", str(c)]) == 2
+
+
+def test_freeze_qty_header_checked_even_without_rows(tmp_path: Path) -> None:
+    import pytest
+
+    from tantra_data.cli.ingest_reference import parse_freeze_qty
+
+    bad = tmp_path / "freeze.csv"
+    bad.write_text("NAME,QTY\n")
+    with pytest.raises(ValueError, match="SYMBOL,VOL_FRZ_QTY"):
+        parse_freeze_qty(bad)

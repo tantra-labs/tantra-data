@@ -87,7 +87,12 @@ def parse_fo_udiff(
         raise FoBhavcopyError(f"missing header keys: {missing}")
     out: list[FoContractDay] = []
     for line_no, raw_row in enumerate(reader, start=2):
-        row = {(k or "").strip().upper(): (v or "").strip() for k, v in raw_row.items()}
+        normalized = {(k or "").strip().upper(): v for k, v in raw_row.items()}
+        if any(normalized.get(k) is None for k in _REQUIRED):
+            # csv.DictReader pads short rows with None: a truncated row must not
+            # silently zero-fill open interest / volume (fail closed).
+            raise FoBhavcopyError(f"line {line_no}: truncated row (missing cells)")
+        row = {k: (v or "").strip() for k, v in normalized.items()}
         tp_raw = row["FININSTRMTP"].upper()
         tp = _UDIFF_TYPES.get(tp_raw)
         if tp is None:
@@ -129,13 +134,11 @@ def parse_fo_udiff(
                     high=_dec(row["HGHPRIC"], "HghPric", default=Decimal(0)),
                     low=_dec(row["LWPRIC"], "LwPric", default=Decimal(0)),
                     close=_dec(row["CLSPRIC"], "ClsPric"),
-                    settle_price=_dec(row["STTLMPRIC"], "SttlmPric", default=Decimal(0)),
-                    open_interest=_dec(row["OPNINTRST"], "OpnIntrst", default=Decimal(0)),
-                    change_in_oi=_dec(
-                        row["CHNGINOPNINTRST"], "ChngInOpnIntrst", default=Decimal(0)
-                    ),
-                    volume=_dec(row["TTLTRADGVOL"], "TtlTradgVol", default=Decimal(0)),
-                    turnover=_dec(row["TTLTRFVAL"], "TtlTrfVal", default=Decimal(0)),
+                    settle_price=_dec(row["STTLMPRIC"], "SttlmPric"),
+                    open_interest=_dec(row["OPNINTRST"], "OpnIntrst"),
+                    change_in_oi=_dec(row["CHNGINOPNINTRST"], "ChngInOpnIntrst"),
+                    volume=_dec(row["TTLTRADGVOL"], "TtlTradgVol"),
+                    turnover=_dec(row["TTLTRFVAL"], "TtlTrfVal"),
                     underlying_price=(None if und_px in ("", "-") else _dec(und_px, "UndrlygPric")),
                 )
             )

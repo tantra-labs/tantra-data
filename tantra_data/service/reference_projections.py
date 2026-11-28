@@ -189,6 +189,8 @@ class ReferenceProjectionExporter:
         freeze = freeze_qty or {}
         for day in sorted(by_date):
             rows = by_date[day]
+            # Monthly vs weekly is decided per trade date: an NSE bhavcopy is one session
+            # and always lists the month's last (monthly) expiry, so a day's rows suffice.
             monthly = monthly_expiries(rows)
             named = sorted(
                 ((fo_symbol(c, monthly=(c.underlying, c.expiry) in monthly), c) for c in rows),
@@ -217,6 +219,8 @@ class ReferenceProjectionExporter:
                     "currency": "INR",
                     "lot_size": _q4(c.lot_size),
                     "tick_size": _FO_TICK,
+                    # freeze_qty falls back to lot_size when no NSE freeze file covers the
+                    # underlying (conservative: never exceeds the exchange limit) — gap 0036.
                     "freeze_qty": _q4(freeze.get(c.underlying, c.lot_size)),
                     "expiry": c.expiry.isoformat(),
                     "strike": None if c.strike is None else _q4(c.strike),

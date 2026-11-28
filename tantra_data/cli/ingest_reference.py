@@ -23,6 +23,9 @@ from tantra_data.service.reference_projections import ReferenceProjectionExporte
 def parse_freeze_qty(path: Path) -> dict[str, Decimal]:
     """Parse a ``SYMBOL,VOL_FRZ_QTY`` CSV (header case-insensitive)."""
     reader = csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig")))
+    header = {(n or "").strip().upper() for n in reader.fieldnames or []}
+    if not {"SYMBOL", "VOL_FRZ_QTY"} <= header:
+        raise ValueError("freeze qty file needs SYMBOL,VOL_FRZ_QTY header")
     out: dict[str, Decimal] = {}
     for i, raw in enumerate(reader, start=2):
         row = {(k or "").strip().upper(): (v or "").strip() for k, v in raw.items()}

@@ -126,3 +126,38 @@ def test_mktlots_wide() -> None:
     assert ("NIFTY", (2027, 2)) not in lots
     assert lots[("RELIANCE", (2026, 12))] == Decimal("500")
     assert ("RELIANCE", (2027, 1)) not in lots
+
+
+def test_truncated_row_fails_closed() -> None:
+    import pytest
+
+    from tantra_data.providers.fo_bhavcopy import FoBhavcopyError, parse_fo_udiff
+
+    header = (
+        "TradDt,FinInstrmTp,TckrSymb,XpryDt,StrkPric,OptnTp,OpnPric,HghPric,LwPric,ClsPric,"
+        "SttlmPric,OpnIntrst,ChngInOpnIntrst,TtlTradgVol,TtlTrfVal,UndrlygPric,NewBrdLotQty"
+    )
+    truncated = "2026-11-27,IDO,NIFTY,2026-12-29,24000,CE,100,120,90,110"
+    with pytest.raises(FoBhavcopyError, match="truncated"):
+        parse_fo_udiff(f"{header}\n{truncated}\n")
+    blank_oi = "2026-11-27,IDO,NIFTY,2026-12-29,24000,CE,100,120,90,110,110,,5,300,5000,24100,75"
+    with pytest.raises(FoBhavcopyError, match="OpnIntrst"):
+        parse_fo_udiff(f"{header}\n{blank_oi}\n")
+
+
+def test_zip_must_hold_one_member_and_valid_utf8() -> None:
+    import io
+    import zipfile
+
+    import pytest
+
+    from tantra_data.providers.fo_bhavcopy import FoBhavcopyError, parse_fo_udiff
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("a.csv", "x")
+        zf.writestr("b.csv", "y")
+    with pytest.raises(FoBhavcopyError, match="exactly one file"):
+        parse_fo_udiff(buf.getvalue())
+    with pytest.raises(FoBhavcopyError, match="UTF-8"):
+        parse_fo_udiff(b"TradDt\n\xff\xfe\n")
