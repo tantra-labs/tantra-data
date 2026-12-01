@@ -40,6 +40,7 @@ overhaul.
 | [0033](0033-as-of-ist-clock.md) | `date.today()` stamps `as_of_ist` from host-local time | `tantra_data` (lakehouse/ingest) | open — medium; root gap 0020; plan [0011](../plans/0011-design-review-2026-11.md) |
 | [0034](0034-nav-and-catalog-float-leaks.md) | Float leaks at AMFI NAV loader and Parquet normalisation | `tantra_data` (lakehouse/ingest) | open — medium; plan [0011](../plans/0011-design-review-2026-11.md) |
 | [0036](0036-fno-tick-size-and-freeze-qty-sources.md) | NSE F&O `tick_size` hardcoded to 0.05 and `freeze_qty` falls back to `lot_size` | `tantra_data` (reference projections) | open — medium; plan 0012 (implemented; [plans index](../plans/README.md)) |
+| [0037](0037-intraday-chain-timeseries-and-rolling-futures-oi-cycle-projections.md) | Lakehouse v3 lacks continuous near-month futures 50-session OI series and minute-level option-chain timeseries CAS commits (`Options Lab` / `Futures Lab`) | `tantra_data` (derivatives / bridge_exporter) | open — medium; paired with `tantra-market` gap `0020` & `tantra-runtime` gap `0046` |
 
 ## Closed gaps
 
