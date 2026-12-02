@@ -3,7 +3,7 @@
 **Status**: Proposed (2026-11-18) — Track **T20.1**
 
 Master plan: root [`docs/plans/0014-experimental-analysis-statistical-workbench.md`](../../../docs/plans/0014-experimental-analysis-statistical-workbench.md).  
-Builds on: [`0009-unified-lakehouse-v3-and-cas-manifest.md`](0009-unified-lakehouse-v3-and-cas-manifest.md) (Lakehouse v3) and [`0007-instrument-master-index-membership.md`](0007-instrument-master-index-membership.md).
+Builds on: [`tantra-data` plan 0009](README.md#implemented-plans) (Lakehouse v3, implemented) and [`0007-instrument-master-index-membership.md`](0007-instrument-master-index-membership.md).
 
 ---
 
