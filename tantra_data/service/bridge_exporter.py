@@ -31,6 +31,7 @@ the projection.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
@@ -66,6 +67,7 @@ from tantra_data.domain.option_chain import (
     StrikePositioning,
     compute_gamma_exposure,
 )
+from tantra_data.domain.price_bands import PriceBandRecord
 from tantra_data.domain.shareholding import InsiderDisclosure, PledgeRecord, ShareholdingPattern
 from tantra_data.domain.trading_holidays import TradingHoliday
 
@@ -88,6 +90,7 @@ _V3_PROJECTIONS: dict[str, tuple[str, str]] = {
     "mf_returns": ("fundamentals", "as_of_date"),
     "ipos": ("disclosures", "as_of_date"),
     "ipo_subscriptions": ("disclosures", "as_of_date"),
+    "price_bands": ("reference", "trade_date"),
 }
 
 
@@ -1183,6 +1186,43 @@ class LakehouseBridgeExporter:
             pq.write_table(table, path, version="2.6")
             count += 1
         self._project_v3(root, "mf_returns")
+        return count
+
+    def export_price_bands(self, root: str | Path, records: Sequence[PriceBandRecord]) -> int:
+        """Write ``{root}/price_bands/<trade_date>.parquet`` per session date.
+
+        Prices and bands are exact ``Decimal128(18, 4)``; ``as_of`` is a UTC
+        microsecond timestamp. Returns the number of files written.
+        """
+        root = Path(root)
+        by_date: dict[date, list[PriceBandRecord]] = {}
+        for rec in records:
+            by_date.setdefault(rec.trade_date, []).append(rec)
+
+        def dec(values: list[Decimal]) -> pa.Array:
+            return pa.array([_as_decimal128(v) for v in values], type=pa.decimal128(18, 4))
+
+        count = 0
+        for trade_date, recs in sorted(by_date.items()):
+            table = pa.Table.from_pydict(
+                {
+                    "symbol": pa.array([r.symbol for r in recs], type=pa.string()),
+                    "series": pa.array([r.series for r in recs], type=pa.string()),
+                    "exchange": pa.array(["NSE"] * len(recs), type=pa.string()),
+                    "trade_date": pa.array([r.trade_date for r in recs], type=pa.date32()),
+                    "reference_price": dec([r.reference_price for r in recs]),
+                    "band_pct": dec([r.band_pct for r in recs]),
+                    "lower": dec([r.lower for r in recs]),
+                    "upper": dec([r.upper for r in recs]),
+                    "band_kind": pa.array([r.band_kind for r in recs], type=pa.string()),
+                    "as_of": pa.array([r.as_of for r in recs], type=pa.timestamp("us", tz="UTC")),
+                }
+            )
+            path = root / "price_bands" / f"{trade_date.isoformat()}.parquet"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            pq.write_table(table, path, version="2.6")
+            count += 1
+        self._project_v3(root, "price_bands")
         return count
 
     def export_ipos(self, root: str | Path) -> int:
