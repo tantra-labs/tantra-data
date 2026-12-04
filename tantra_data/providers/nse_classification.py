@@ -6,9 +6,14 @@ import csv
 import io
 import re
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from tantra_data.domain.classification_projection import CAP_BUCKETS, ClassificationRow
+from tantra_data.domain.index_membership_projection import (
+    IndexMembershipRow,
+    normalize_index_id,
+)
 from tantra_data.providers._text_source import read_text_source
 
 
@@ -64,6 +69,56 @@ def parse_index_constituents(
                 )
             )
         except ValueError as exc:
+            raise ClassificationSourceError(f"line {i}: {exc}") from exc
+    return out
+
+
+def parse_index_membership_csv(
+    source: str | bytes | Path,
+    *,
+    index_id: str,
+    display_name: str | None = None,
+    from_date: date,
+    to_date: date | None = None,
+    source_name: str,
+    exchange: str = "NSE",
+) -> list[IndexMembershipRow]:
+    """Parse an ``ind_nifty*list.csv`` constituent snapshot into ``IndexMembershipRow`` items."""
+    canonical_id = normalize_index_id(index_id)
+    resolved_name = _clean(display_name)
+    out: list[IndexMembershipRow] = []
+    for i, r in enumerate(_rows(source, ("Symbol",)), start=2):
+        sym = _clean(r.get("symbol"))
+        series = _clean(r.get("series")) or "EQ"
+        if not sym:
+            raise ClassificationSourceError(f"line {i}: symbol required")
+        raw_weight = _clean(r.get("weightage(%)") or r.get("weight(%)") or r.get("weight"))
+        weight: Decimal | None = None
+        if raw_weight is not None:
+            try:
+                weight = Decimal(raw_weight)
+            except InvalidOperation as exc:
+                raise ClassificationSourceError(f"line {i}: invalid weight {raw_weight!r}") from exc
+            if not weight.is_finite() or weight < Decimal(0):
+                raise ClassificationSourceError(f"line {i}: invalid weight {raw_weight!r}")
+        full_symbol = sym if "-" in sym else f"{sym}-{series}"
+        try:
+            out.append(
+                IndexMembershipRow(
+                    index_id=canonical_id,
+                    display_name=resolved_name,
+                    exchange=exchange,
+                    symbol=full_symbol,
+                    series=series,
+                    isin=_clean(r.get("isin code") or r.get("isin")),
+                    sector=_clean(r.get("industry") or r.get("sector")),
+                    from_date=from_date,
+                    to_date=to_date,
+                    weight=weight,
+                    source=source_name,
+                )
+            )
+        except (ValueError, TypeError) as exc:
             raise ClassificationSourceError(f"line {i}: {exc}") from exc
     return out
 

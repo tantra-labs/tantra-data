@@ -6,6 +6,7 @@ Writes content-addressed (CAS) parquet objects and snapshot-merge commits for:
 * ``market/bars`` - NFO (``FO``) and NSE ``INDEX`` daily bars (also mirrored as Hive files)
 * ``derivatives/open_interest`` - NFO open interest per contract per date
 * ``reference/classifications`` - sector / cap-bucket / asset-class rows
+* ``reference/index_membership`` - point-in-time index constituent intervals
 
 Symbol conventions: see :mod:`tantra_data.domain.fo_contracts` (F&O) and
 :mod:`tantra_data.providers.nse_index_close` (indices). No floats: every price,
@@ -29,6 +30,7 @@ from tantra_data.adapters.lakehouse_v3 import BARS_SCHEMA, bars_path, write_dail
 from tantra_data.adapters.manifest_store import SCHEMA_VERSION, ManifestStore
 from tantra_data.domain.classification_projection import ClassificationRow
 from tantra_data.domain.fo_contracts import FoContractDay, fo_symbol, monthly_expiries
+from tantra_data.domain.index_membership_projection import IndexMembershipRow
 from tantra_data.domain.lakehouse import ManifestEntry
 
 _PIPELINE = "tantra-data.reference_projections"  # ref-name safe (no colon)
@@ -74,6 +76,21 @@ CLASSIFICATIONS_SCHEMA = pa.schema(
         pa.field("sector", pa.utf8(), nullable=True),
         pa.field("industry", pa.utf8(), nullable=True),
         pa.field("market_cap_bucket", pa.utf8(), nullable=True),
+        pa.field("source", pa.utf8(), nullable=False),
+    ]
+)
+INDEX_MEMBERSHIP_SCHEMA = pa.schema(
+    [
+        pa.field("index_id", pa.utf8(), nullable=False),
+        pa.field("display_name", pa.utf8(), nullable=True),
+        pa.field("exchange", pa.utf8(), nullable=False),
+        pa.field("symbol", pa.utf8(), nullable=False),
+        pa.field("series", pa.utf8(), nullable=True),
+        pa.field("isin", pa.utf8(), nullable=True),
+        pa.field("sector", pa.utf8(), nullable=True),
+        pa.field("from_date", pa.date32(), nullable=False),
+        pa.field("to_date", pa.date32(), nullable=True),
+        pa.field("weight", _D, nullable=True),
         pa.field("source", pa.utf8(), nullable=False),
     ]
 )
@@ -398,4 +415,48 @@ class ReferenceProjectionExporter:
             hi=hi,
         )
         self._commit(f"classifications {as_of}", as_of, [entry])
+        return int(table.num_rows)
+
+    # -- index membership ------------------------------------------------------------------
+    def export_index_memberships(self, rows: Sequence[IndexMembershipRow], *, as_of: date) -> int:
+        """Commit the point-in-time index membership snapshot for ``as_of`` and mirror to Hive."""
+        if not rows:
+            return 0
+        ordered = sorted(rows, key=lambda r: (r.index_id, r.exchange, r.symbol, r.from_date))
+        table = pa.table(
+            {
+                "index_id": [r.index_id for r in ordered],
+                "display_name": [r.display_name for r in ordered],
+                "exchange": [r.exchange for r in ordered],
+                "symbol": [r.symbol for r in ordered],
+                "series": [r.series for r in ordered],
+                "isin": [r.isin for r in ordered],
+                "sector": [r.sector for r in ordered],
+                "from_date": [r.from_date for r in ordered],
+                "to_date": [r.to_date for r in ordered],
+                "weight": [None if r.weight is None else _q4(r.weight) for r in ordered],
+                "source": [r.source for r in ordered],
+            },
+            schema=INDEX_MEMBERSHIP_SCHEMA,
+        )
+        mirror = (
+            self._root / "reference" / "index_membership" / f"date={as_of}" / "part-0000.parquet"
+        )
+        mirror.parent.mkdir(parents=True, exist_ok=True)
+        pq.write_table(table, mirror)
+        lo, hi = _day_bounds(as_of, as_of)
+        entry = self._entry(
+            table,
+            domain="reference",
+            dataset="index_membership",
+            exchange=None,
+            asset_class=None,
+            timeframe=None,
+            time_bucket=f"date={as_of}",
+            sort_cols=["index_id", "exchange", "symbol", "from_date"],
+            sort_label="(index_id, exchange, symbol, from_date)",
+            lo=lo,
+            hi=hi,
+        )
+        self._commit(f"index_membership {as_of}", as_of, [entry])
         return int(table.num_rows)
